@@ -71,6 +71,12 @@ class ManticoreRecorder
         $tablesWithStats = array_map(function ($table) use ($allTableStats) {
             $stats = $allTableStats[$table['name']] ?? [];
 
+            // QPM: tenta 1min, fallback para 5min se não tiver queries na janela
+            $qpm = $this->parseQueryTime($stats['query_time_1min'] ?? null);
+            if ($qpm['queries'] === 0) {
+                $qpm = $this->parseQueryTime($stats['query_time_5min'] ?? null);
+            }
+
             return [
                 'name'           => $table['name'],
                 'type'           => $table['type'],
@@ -78,7 +84,7 @@ class ManticoreRecorder
                 'latency_avg_ms' => $this->parseStatMs($stats['search_stats_ms_avg'] ?? null),
                 'latency_p95_ms' => $this->parseStatMs($stats['search_stats_ms_pct95'] ?? null),
                 'latency_p99_ms' => $this->parseStatMs($stats['search_stats_ms_pct99'] ?? null),
-                'qpm'            => $this->parseQueryTime($stats['query_time_1min'] ?? null),
+                'qpm'            => $qpm,
             ];
         }, $tables);
 
@@ -173,14 +179,18 @@ class ManticoreRecorder
         $port = $config['http_port'] ?? 9308;
         $url  = "{$host}:{$port}/sql?mode=raw";
 
-        $responses = Http::pool(function ($pool) use ($url, $tables) {
-            foreach ($tables as $table) {
-                $pool->as($table['name'])
-                    ->timeout(2)
-                    ->withBody("SHOW TABLE {$table['name']} STATUS", 'text/plain')
-                    ->post($url);
-            }
-        });
+       try {
+            $responses = Http::pool(function ($pool) use ($url, $tables) {
+                foreach ($tables as $table) {
+                    $pool->as($table['name'])
+                        ->timeout(2)
+                        ->withBody("SHOW TABLE {$table['name']} STATUS", 'text/plain')
+                        ->post($url);
+                }
+            });
+        } catch (\Throwable $th) {
+            return [];
+        }
 
         $result = [];
 
@@ -200,27 +210,26 @@ class ManticoreRecorder
 
     protected function parseStatMs(?string $value): float
     {
-        if (!$value || str_starts_with(trim($value), 'N/A')) {
-            return 0.0;
+        if (!$value) return 0.0;
+
+        foreach (explode(' ', trim($value)) as $part) {
+            if ($part !== 'N/A' && is_numeric($part)) {
+                return round((float) $part, 2);
+            }
         }
 
-        $parts = explode(' ', trim($value));
-        return round((float) ($parts[0] ?? 0), 2);
+        return 0.0;
     }
 
     protected function parseQueryTime(?string $value): array
     {
         $empty = ['queries' => 0, 'avg_ms' => 0, 'max_ms' => 0];
 
-        if (!$value) {
-            return $empty;
-        }
+        if (!$value) return $empty;
 
         $decoded = json_decode($value, true);
 
-        if (!$decoded) {
-            return $empty;
-        }
+        if (!$decoded || ($decoded['queries'] ?? 0) === 0) return $empty;
 
         return [
             'queries' => (int)   ($decoded['queries'] ?? 0),

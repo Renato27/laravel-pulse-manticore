@@ -97,6 +97,14 @@
                         </thead>
                         <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                             @foreach($snapshot['tables'] as $table)
+                            @php
+                                $latencyColor = function(float $ms): string {
+                                    if ($ms <= 0)   return 'inherit';
+                                    if ($ms < 100)  return '#22c55e';
+                                    if ($ms < 500)  return '#eab308';
+                                    return '#ef4444';
+                                };
+                            @endphp
                             <tr>
                                 <td class="py-1.5 pr-3 font-mono">{{ $table['name'] }}</td>
                                 <td class="py-1.5 px-2 text-right">
@@ -111,28 +119,16 @@
                                     {{ $table['qpm']['queries'] ?? 0 }}
                                 </td>
                                 <td class="py-1.5 px-2 text-right">
-                                    @php $avg = $table['latency_avg_ms'] ?? 0; @endphp
-                                    <span @class([
-                                        'text-green-600 dark:text-green-400' => $avg < 100,
-                                        'text-yellow-600 dark:text-yellow-400' => $avg >= 100 && $avg < 500,
-                                        'text-red-600 dark:text-red-400' => $avg >= 500,
-                                    ])>{{ $avg }}</span>
+                                    @php $avg = (float) ($table['latency_avg_ms'] ?? 0); @endphp
+                                    <span style="color: {{ $latencyColor($avg) }}">{{ $avg }}</span>
                                 </td>
                                 <td class="py-1.5 px-2 text-right">
-                                    @php $p95 = $table['latency_p95_ms'] ?? 0; @endphp
-                                    <span @class([
-                                        'text-green-600 dark:text-green-400' => $p95 < 100,
-                                        'text-yellow-600 dark:text-yellow-400' => $p95 >= 100 && $p95 < 500,
-                                        'text-red-600 dark:text-red-400' => $p95 >= 500,
-                                    ])>{{ $p95 }}</span>
+                                    @php $p95 = (float) ($table['latency_p95_ms'] ?? 0); @endphp
+                                    <span style="color: {{ $latencyColor($p95) }}">{{ $p95 }}</span>
                                 </td>
                                 <td class="py-1.5 pl-2 text-right">
-                                    @php $p99 = $table['latency_p99_ms'] ?? 0; @endphp
-                                    <span @class([
-                                        'text-green-600 dark:text-green-400' => $p99 < 100,
-                                        'text-yellow-600 dark:text-yellow-400' => $p99 >= 100 && $p99 < 500,
-                                        'text-red-600 dark:text-red-400' => $p99 >= 500,
-                                    ])>{{ $p99 }}</span>
+                                    @php $p99 = (float) ($table['latency_p99_ms'] ?? 0); @endphp
+                                    <span style="color: {{ $latencyColor($p99) }}">{{ $p99 }}</span>
                                 </td>
                             </tr>
                             @endforeach

@@ -13,7 +13,7 @@ class ManticoreCard extends Card
         $snapshot = $this->values('manticore_status', ['result'])
             ->map(fn($item) => json_decode($item->value, true))
             ->first() ?? [];
-    
+        
         return view('pulse-manticore::manticore-card', [
             'snapshot' => $snapshot,
         ]);

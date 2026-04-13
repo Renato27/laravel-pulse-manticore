@@ -4,13 +4,22 @@ Manticore Search monitoring card for [Laravel Pulse](https://pulse.laravel.com).
 
 ## Metrics
 
-- QPS (queries per second)
+**Global**
+- QPS (queries per second, delta-based)
 - Average query latency
 - Active connections
 - Memory usage
 - Uptime
 - Command breakdown (searches, inserts, updates, deletes)
-- Table list with type
+
+**Per table** (collected in parallel via HTTP pool)
+- Total searches
+- Queries per minute (QPM)
+- Average latency (ms)
+- p95 latency (ms)
+- p99 latency (ms)
+
+Tables are sorted by total searches descending. Latency columns are color-coded: green < 100ms, yellow 100–500ms, red ≥ 500ms.
 
 ## Installation
 
@@ -53,6 +62,7 @@ use RmDev\PulseManticore\Recorders\ManticoreRecorder;
         'http_port' => env('MANTICORE_HTTP_PORT', 9308),
         'tables'    => [
             'only_prefixes'   => [],
+            'only_suffixes'   => [],
             'except_prefixes' => [],
             'except_contains' => [],
             'except_suffixes' => [],
@@ -101,6 +111,19 @@ All filters default to `[]` (no filtering). Filters are applied in this order:
 'tables' => [
     'except_suffixes' => ['test'],
     'except_contains' => ['tmp', 'temp'],
+],
+```
+
+## Avoiding noise in Slow Outgoing Requests
+
+The recorder makes HTTP requests to Manticore every 15s. To prevent these from appearing in the Pulse **Slow Outgoing Requests** card, add an ignore rule:
+
+```php
+Recorders\SlowOutgoingRequests::class => [
+    // ...
+    'ignore' => [
+        '#' . preg_quote(env('MANTICORE_HOST', 'manticore'), '#') . '#',
+    ],
 ],
 ```
 

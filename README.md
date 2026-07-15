@@ -152,7 +152,7 @@ php artisan vendor:publish --tag=pulse-manticore-views
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11 or 12
+- Laravel 11, 12, or 13
 - Laravel Pulse ^1.0
 - Livewire ^3.0
 - Manticore Search with HTTP API enabled (port 9308 by default)
